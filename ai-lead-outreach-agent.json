@@ -1,0 +1,616 @@
+{
+  "name": "ai-lead-outreach-agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -880,
+        -784
+      ],
+      "id": "77d40a4a-9cd8-4292-9bc9-004ed71ffbd4",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer GROQ_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"temperature\": 0.3,\n  \"max_tokens\": 300,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a B2B lead scoring assistant. You always respond with valid JSON only. Never say data is missing — always score based on what is given.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Score this lead from 0 to 100.\\n\\nRules:\\n- C-level, Founder, VP, Director, Head = +30\\n- Employees 50-500 = +25\\n- Employees over 500 = +20\\n- LinkedIn URL present = +10\\n- Manager or Analyst = -20\\n- Employees under 20 = -15\\n\\nLead data:\\nName: {{ $('Google Sheets').item.json['First Name'] }} {{ $('Google Sheets').item.json['Last Name'] }}\\nTitle: {{ $('Google Sheets').item.json['Title'] }}\\nCompany: {{ $('Google Sheets').item.json['Company Name'] }}\\nEmployees: {{ $('Google Sheets').item.json['# Employees'] }}\\nLinkedIn: {{ $('Google Sheets').item.json['Person Linkedin Url'] }}\\nCity: {{ $('Google Sheets').item.json['City'] }}\\n\\nReturn JSON: {\\\"score\\\": number, \\\"reason\\\": \\\"string\\\"}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        464,
+        -1120
+      ],
+      "id": "d972b0cb-c521-4e61-8fb4-bc21642e34fb",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.choices[0].message.content;\nconst cleaned = raw.replace(/```json|```/g, \"\").trim();\nconst parsed = JSON.parse(cleaned);\n\nreturn [{ json: { \n  score: parsed.score,\n  reason: parsed.reason\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        -1120
+      ],
+      "id": "e005ba52-621b-4fe8-8387-849305a572ad",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cde7d665-d5b2-4d09-9fb1-7b3d56c3e107",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 65,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        912,
+        -1120
+      ],
+      "id": "afc73973-0b84-4b97-b36c-961824b584b5",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer GROQ_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"temperature\": 0.6,\n  \"max_tokens\": 400,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"You are an expert cold email copywriter. Write a short personalized cold email.\\n\\nRules:\\n- Maximum 3 sentences in the body\\n- No fluff, no buzzwords\\n- Sound like a real person\\n- End with one soft CTA as a question\\n- Subject line under 8 words\\n\\nLead:\\n- Name: {{ $('Split In Batches').item.json['First Name'] }}\\n- Title: {{ $('Split In Batches').item.json['Title'] }}\\n- Company: {{ $('Split In Batches').item.json['Company Name'] }}\\n- Employees: {{ $('Split In Batches').item.json['# Employees'] }}\\n- City: {{ $('Split In Batches').item.json['City'] }}\\n\\nYour name: [YOUR NAME]\\nYour product: [ONE LINE DESCRIPTION]\\nPain point: [E.G. scaling outbound without hiring more reps]\\n\\nRespond ONLY with valid JSON, no markdown, no explanation:\\n{\\\"subject\\\": \\\"your subject here\\\", \\\"body\\\": \\\"Hi [First Name],\\\\n\\\\n[email body]\\\\n\\\\n[CTA question]?\\\\n\\\\nBest,\\\\n[Your name]\\nIMPORTANT: The signature must be INSIDE the body field. Never add any text outside the JSON object.\\\"}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1136,
+        -1120
+      ],
+      "id": "f5f27fa3-3e62-4150-8e74-bd3db9e495b5",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ",
+          "mode": "list",
+          "cachedResultName": "Lead Gen",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 209598253,
+          "mode": "list",
+          "cachedResultName": "apollo-contacts-export",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ/edit#gid=209598253"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -656,
+        -784
+      ],
+      "id": "acd61be4-ba1b-4374-ba0f-c93af2cd2c8f",
+      "name": "Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jKZHi26iPRKdewLf",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -432,
+        -784
+      ],
+      "id": "3996014f-5825-4329-b343-4771457a5f45",
+      "name": "Split In Batches"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.choices[0].message.content;\n\n// Clean up common JSON issues\nconst cleaned = raw\n  .replace(/```json|```/g, \"\")\n  .replace(/,\\s*\"Best,.*?\"}/g, \"}\") // remove stray \"Best, Name\" outside body\n  .trim();\n\ntry {\n  const parsed = JSON.parse(cleaned);\n  return [{ json: {\n    subject: parsed.subject || \"Quick question\",\n    body: parsed.body || cleaned\n  }}];\n} catch(e) {\n  // If JSON still fails, extract manually\n  const subjectMatch = raw.match(/\"subject\":\\s*\"([^\"]+)\"/);\n  const bodyMatch = raw.match(/\"body\":\\s*\"([\\s\\S]+?)(?:\"\\s*[,}])/);\n  \n  return [{ json: {\n    subject: subjectMatch ? subjectMatch[1] : \"Quick question\",\n    body: bodyMatch ? bodyMatch[1].replace(/\\\\n/g, \"\\n\") : raw\n  }}];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        -1120
+      ],
+      "id": "df9d337d-0977-424b-b4b5-27287e0a5ac1",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1584,
+        -1120
+      ],
+      "id": "621f7c1a-b9c6-464b-a47a-27df536e21d4",
+      "name": "Wait",
+      "webhookId": "811f842f-873e-441b-b6fc-3c6c89ac823b"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Google Sheets').item.json.Email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1808,
+        -1120
+      ],
+      "id": "bbd42c7e-cc5a-4904-8221-ce56ff138de9",
+      "name": "Send a message",
+      "webhookId": "0b082eaf-8556-4d3a-a77e-a0d2723a4e0c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GFFv9q5qtehEvHFJ",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ",
+          "mode": "list",
+          "cachedResultName": "Lead Gen",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1572589311,
+          "mode": "list",
+          "cachedResultName": "sent_log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ/edit#gid=1572589311"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $('Google Sheets').item.json['First Name'] }} {{ $('Google Sheets').item.json['Last Name'] }}",
+            "company": "={{ $('Google Sheets').item.json['Company Name'] }}",
+            "score": "={{ $('Code in JavaScript').item.json.score }}",
+            "status": "sent",
+            "sent_at": "={{ new Date().toISOString() }}",
+            "email": "={{ $('Google Sheets').item.json.Email }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "score",
+              "displayName": "score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sent_at",
+              "displayName": "sent_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2032,
+        -952
+      ],
+      "id": "f5a0d404-a013-4d97-a575-f4f591218f9e",
+      "name": "Google Sheets1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jKZHi26iPRKdewLf",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ",
+          "mode": "list",
+          "cachedResultName": "Lead Gen",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1572589311,
+          "mode": "list",
+          "cachedResultName": "sent_log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IUtEovA__x4XDOmi0Msp-Rpa41bblGHOqj2nxJxpFDQ/edit#gid=1572589311"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "email",
+              "lookupValue": "={{ $('Google Sheets').item.json['Email'] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -208,
+        -1024
+      ],
+      "id": "6fb6b7d6-4b35-445b-81ff-0aadd8789a98",
+      "name": "Google Sheets2",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jKZHi26iPRKdewLf",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6ab366be-c593-48b2-8f07-8f4c0c0ffdda",
+              "leftValue": "={{ $json.alreadySent }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        240,
+        -1024
+      ],
+      "id": "505b6b7b-28ee-4d5c-9882-76f4b7884394",
+      "name": "If1",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        464,
+        -928
+      ],
+      "id": "eee97a7c-cce4-4c83-b646-b6e802884809",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sentEmail = $('Google Sheets2').item.json.email || '';\nconst currentEmail = $('Google Sheets').item.json['Email'] || '';\n\nconst alreadySent = sentEmail.toLowerCase().trim() === currentEmail.toLowerCase().trim();\n\nreturn [{ json: { \n  alreadySent,\n  currentEmail\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        -1024
+      ],
+      "id": "71e88988-c950-4e92-b9b9-b391941cb6be",
+      "name": "Code in JavaScript2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Google Sheets2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets1": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Operation, do nothing": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "48ad3bb2-cc23-4eab-bb58-68d3ee597fdb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7ca59e29c5634ede762d54c1ed6e6cba87195d003639ea52534f047838a6cc94"
+  },
+  "id": "2YgqIqmA5BBET73w",
+  "tags": []
+}
